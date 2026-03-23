@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>마작 순위표</title>
+    <style>
+        /* 기본 및 폰트 설정 */
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: auto;
+            margin: 0 auto;
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+        }
+        
+        /* 탭 메뉴 */
+        .tabs {
+            display: flex;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #ddd;
+        }
+		.tab-button {
+            background: none; border: none; padding: 10px 20px;
+            font-size: 16px; font-weight: bold; color: #7f8c8d;
+            cursor: pointer; 
+            border-bottom: 3px solid transparent; 
+            margin-bottom: -2px;
+        }
+        .tab-button:hover { color: #2c3e50; }
+		.tab-button.active {
+            color: #2980b9; 
+            border-bottom: 3px solid #2980b9;
+        }
+
+        /* 💡 랭킹 탭 헤더 영역 수정 (버튼 왼쪽, 드롭다운 오른쪽 배치) */
+        .ranking-header {
+            display: flex;
+            justify-content: space-between; /* 양쪽 끝으로 밀어내기 */
+            align-items: center; /* 세로 중앙 정렬 */
+            margin-bottom: 15px;
+        }
+
+        /* 💡 수정: '우마' 모달 버튼 스타일 (흰색 사각형) */
+        .uma-btn {
+            background-color: #fff; 
+            color: #333; 
+            border: 1px solid #ccc;
+            border-radius: 4px; 
+            padding: 8px 16px;
+            font-size: 14px; 
+            font-weight: bold; 
+            cursor: pointer; 
+            font-family: inherit;
+            transition: background-color 0.2s;
+        }
+        .uma-btn:hover { background-color: #f1f1f1; }
+
+        /* 💡 추가: 반응형 팝업(모달) 스타일 */
+        .modal-overlay {
+            display: none; /* 평소에는 숨김 */
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.5); /* 반투명 검은 배경 */
+            z-index: 1000; align-items: center; justify-content: center;
+        }
+        .modal-overlay.show { display: flex; /* 클래스가 추가되면 화면에 표시 */ }
+        
+        .modal-content {
+            background-color: #fff; padding: 25px; border-radius: 8px;
+            width: 90%; max-width: 500px; /* 모바일에선 90%, PC에선 최대 400px */
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2); position: relative;
+            line-height: 1.6; word-break: keep-all;
+        }
+        .modal-close-btn {
+            position: absolute; top: 12px; right: 15px; font-size: 24px;
+            background: none; border: none; cursor: pointer; color: #888;
+        }
+        .modal-close-btn:hover { color: #333; }
+		
+        select {
+            padding: 8px 12px;
+            font-size: 15px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            outline: none;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+        /* 테이블 공통 스타일 */
+        .table-container {
+            overflow-x: auto;
+        }
+        table {
+            width: 100%; border-collapse: collapse; min-width: 800px;
+        }
+        th, td {
+            border: 1px solid #ddd; padding: 10px; text-align: center;
+            white-space: nowrap; 
+            word-break: keep-all;
+        }
+		th {
+            background-color: #c9daf8; font-weight: bold; color: #2c3e50;
+            border: 1px solid #ccc;
+        }
+        thead {
+            border-top: 2px solid #000;
+            border-bottom: 2px solid #000;
+        }
+		tr:nth-child(odd) { background-color: #efefef; }
+        tr:hover { background-color: #f1f1f1; }
+
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+		
+		/* 3마 반장전 '최종 점수'와 '우마 적용 점수' 사이 굵은 세로선 */
+        [id="3ma"] table thead tr:first-child th:nth-child(2),
+        [id="3ma"] table thead tr:nth-child(2) th:nth-child(3),
+        #body-3ma tr td:nth-child(7) {
+            border-right: 2px solid #000;
+        }
+
+        /* 4마 반장전 '최종 점수'와 '우마 적용 점수' 사이 굵은 세로선 */
+        [id="4ma"] table thead tr:first-child th:nth-child(2),
+        [id="4ma"] table thead tr:nth-child(2) th:nth-child(4),
+        #body-4ma tr td:nth-child(9) {
+            border-right: 2px solid #000;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>마작 순위표</h1>
+
+    <div class="tabs">
+        <button class="tab-button active" onclick="openTab(event, 'ranking')">최종 순위</button>
+        <button class="tab-button" onclick="openTab(event, '3ma')">3마 반장전</button>
+        <button class="tab-button" onclick="openTab(event, '4ma')">4마 반장전</button>
+    </div>
+
+    <div id="ranking" class="tab-content active">
+        <div class="ranking-header">
+            <button class="uma-btn" onclick="openInfoModal()">우마</button>
+            
+            <select id="ranking-type" onchange="loadRankingData()">
+                <option value="전체랭킹">전체 순위</option>
+                <option value="3마랭킹">3인 마작</option>
+                <option value="4마랭킹">4인 마작</option>
+            </select>
+        </div>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>이름</th>
+                        <th onclick="sortRankingTable(1)" style="cursor: pointer;">총 승점</th>
+                        <th onclick="sortRankingTable(2)" style="cursor: pointer;">평균 승점</th>
+                        <th onclick="sortRankingTable(3)" style="cursor: pointer;">1위율(%)</th>
+                        <th onclick="sortRankingTable(4)" style="cursor: pointer;">연대율(%)</th>
+                        <th onclick="sortRankingTable(5)" style="cursor: pointer;">반환점 이상 종료율(%)</th>
+                        <th onclick="sortRankingTable(6)" style="cursor: pointer;">2위율(%)</th>
+                        <th onclick="sortRankingTable(7)" style="cursor: pointer;">3위율(%)</th>
+						<th class="rank-4-col" onclick="sortRankingTable(8)" style="cursor: pointer;">4위율(%)</th>
+                        <th onclick="sortRankingTable(9)" style="cursor: pointer;">토비율(%)</th>
+                        <th onclick="sortRankingTable(10)" style="cursor: pointer;">1위</th>
+                        <th onclick="sortRankingTable(11)" style="cursor: pointer;">2위</th>
+                        <th onclick="sortRankingTable(12)" style="cursor: pointer;">3위</th>
+						<th class="rank-4-col" onclick="sortRankingTable(13)" style="cursor: pointer;">4위</th>
+                        <th onclick="sortRankingTable(14)" style="cursor: pointer;">평균 순위</th>
+                        <th onclick="sortRankingTable(15)" style="cursor: pointer;">총 국수</th>
+                    </tr>
+                </thead>
+                <tbody id="body-ranking"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="3ma" class="tab-content">
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th rowspan="2" onclick="toggleSort('body-3ma', this)" style="cursor: pointer;">
+							<div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+								<span style="width: 15px;"></span>
+								<span style="flex-grow: 1; text-align: center;">날짜</span>
+								<span style="width: 15px; text-align: right;">▼</span>
+							</div>
+						</th>
+						<th colspan="6">최종 점수</th>
+						<th colspan="6">우마 적용 점수</th>
+                    </tr>
+                    <tr>
+                        <th colspan="2">東</th><th colspan="2">南</th><th colspan="2">西</th>
+                        <th colspan="2">1등</th><th colspan="2">2등</th><th colspan="2">3등</th>
+                    </tr>
+                </thead>
+                <tbody id="body-3ma"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="4ma" class="tab-content">
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th rowspan="2" onclick="toggleSort('body-4ma', this)" style="cursor: pointer;" title="클릭 시 정렬 순서 변경">
+							<div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+								<span style="width: 15px;"></span>
+								<span style="flex-grow: 1; text-align: center;">날짜</span>
+								<span style="width: 15px; text-align: right;">▼</span>
+							</div>
+						</th>
+						<th colspan="8">최종 점수</th>
+						<th colspan="8">우마 적용 점수</th>
+                    </tr>
+                    <tr>
+                        <th colspan="2">東</th><th colspan="2">南</th><th colspan="2">西</th><th colspan="2">北</th>
+                        <th colspan="2">1등</th><th colspan="2">2등</th><th colspan="2">3등</th><th colspan="2">4등</th>
+                    </tr>
+                </thead>
+                <tbody id="body-4ma"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div id="infoModal" class="modal-overlay" onclick="closeInfoModal(event)">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <button class="modal-close-btn" onclick="closeInfoModal()">&times;</button>
+        <h3 style="margin-top: 0; color: #2c3e50;text-align: center;">우마 적용 규칙</h3>
+        <p>점수 계산법: (최종 점수 - 반환점) / 1000 + 순위별 우마</p>
+		
+        <div style="font-weight: bold; margin-bottom: 5px;">3인 마작</div>
+		<ul style="padding-left: 20px; margin-top: 0;">
+			<li>시작 점수 35,000</li>
+			<li id="set-ret-3ma">반환점 데이터를 불러오는 중...</li>
+			<li id="set-uma-3ma">우마 데이터를 불러오는 중...</li>
+		</ul>
+		
+        <div style="font-weight: bold; margin-bottom: 5px;">4인 마작</div>
+		<ul style="padding-left: 20px; margin-top: 0;">
+			<li>시작 점수 25,000</li>
+			<li id="set-ret-4ma">반환점 데이터를 불러오는 중...</li>
+			<li id="set-uma-4ma">우마 데이터를 불러오는 중...</li>
+		</ul>
+    </div>
+</div>
+
+<script>
+    const SHEET_ID = '118K4T_9Y_vif2qWWYJUkULQJDxDoWCAggJgRU2JhIjA';
+
+    function openTab(event, tabId) {
+        document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+        document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+        event.currentTarget.classList.add('active');
+    }
+
+    // 랭킹 드롭다운 변경 시 실행되는 함수
+    function loadRankingData() {
+        const selectedSheet = document.getElementById('ranking-type').value;
+        fetchSheetData(selectedSheet, 'body-ranking'); 
+    }
+
+    async function fetchSheetData(sheetName, targetBodyId) {
+        const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&sheet=${sheetName}`;
+        try {
+            const response = await fetch(url);
+            const text = await response.text();
+            const jsonString = text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1);
+            const data = JSON.parse(jsonString);
+
+            // 데이터 행 추출 
+            const rows = data.table.rows.map(row => {
+                return row.c.map(cell => {
+                    if (!cell) return '';
+                    return cell.f ? cell.f : cell.v;
+                });
+            });
+
+            // 💡 [추가] 환경설정 시트일 경우 모달 내용만 업데이트하고 종료
+            if (sheetName === '환경설정') {
+                // 구글 시트 API는 첫 번째 줄(1행)을 제목으로 취급하므로, rows[0]은 실제 시트의 2행이 됩니다.
+                // B열은 인덱스 1, D열은 인덱스 3
+                
+                // 3인 마작 (B2~B5)
+                const ret3 = rows[0][1] !== undefined ? rows[0][1] : '';
+                const uma3_1 = rows[1][1] !== undefined ? rows[1][1] : '';
+                const uma3_2 = rows[2][1] !== undefined ? rows[2][1] : '';
+                const uma3_3 = rows[3][1] !== undefined ? rows[3][1] : '';
+                
+                // 4인 마작 (D2~D6)
+                const ret4 = rows[0][3] !== undefined ? rows[0][3] : '';
+                const uma4_1 = rows[1][3] !== undefined ? rows[1][3] : '';
+                const uma4_2 = rows[2][3] !== undefined ? rows[2][3] : '';
+                const uma4_3 = rows[3][3] !== undefined ? rows[3][3] : '';
+                const uma4_4 = rows[4][3] !== undefined ? rows[4][3] : '';
+
+                // 모달창 텍스트 업데이트
+                document.getElementById('set-ret-3ma').textContent = `반환점 ${ret3}`;
+                document.getElementById('set-uma-3ma').textContent = `우마 ${uma3_1} / ${uma3_2} / ${uma3_3}`;
+                
+                document.getElementById('set-ret-4ma').textContent = `반환점 ${ret4}`;
+                document.getElementById('set-uma-4ma').textContent = `우마 ${uma4_1} / ${uma4_2} / ${uma4_3} / ${uma4_4}`;
+                
+                return; // 테이블 렌더링(renderTable)은 실행하지 않고 여기서 멈춤
+            }
+
+            // 환경설정이 아닌 다른 탭(랭킹, 3마, 4마)일 때만 표 그리기 실행
+            renderTable(sheetName, rows, targetBodyId);
+        } catch (error) {
+            console.error(`[${sheetName}] 로드 실패:`, error);
+        }
+    }
+
+	function renderTable(sheetName, rows, targetBodyId) {
+        const tbodyMap = { '3마': 'body-3ma', '4마': 'body-4ma' };
+        const tbodyId = targetBodyId || tbodyMap[sheetName]; 
+        
+        if (!tbodyId) return;
+
+        // 💡 [기존 기능] 3마 랭킹일 때는 '4위', '4위율' 헤더 숨기기
+        if (tbodyId === 'body-ranking') {
+            const rank4Headers = document.querySelectorAll('.rank-4-col');
+            if (sheetName === '3마랭킹') {
+                rank4Headers.forEach(th => th.style.display = 'none');
+            } else {
+                // 전체랭킹, 4마랭킹일 때는 다시 보이게 처리
+                rank4Headers.forEach(th => th.style.display = '');
+            }
+        }
+
+        const tbody = document.getElementById(tbodyId);
+        tbody.innerHTML = '';
+
+        // 💡 [추가된 기능] 3마, 4마 반장전 데이터만 시간 역순(최신 데이터가 위로)으로 정렬
+        let displayRows = rows;
+        if (sheetName === '3마' || sheetName === '4마') {
+            displayRows = [...rows].reverse();
+        }
+
+        // rows 대신 displayRows를 사용해 표를 그립니다.
+        displayRows.forEach(rowData => {
+            if (rowData.every(cell => cell === '' || cell === null)) return;
+
+            const tr = document.createElement('tr');
+            let indicesToRender = [];
+
+            if (sheetName === '전체랭킹' || sheetName === '4마랭킹') {
+                indicesToRender = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+            } else if (sheetName === '3마랭킹') {
+                // 💡 해결의 핵심: HTML 제목(16개)과 개수를 맞추기 위해 '4위율'과 '4위' 자리에 빈 칸(-1) 삽입
+                indicesToRender = [0, 1, 2, 3, 4, 5, 6, 7, -1, 8, 9, 10, 11, -1, 12, 13];
+            } else if (sheetName === '3마') {
+                indicesToRender = [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13];
+            } else if (sheetName === '4마') {
+                indicesToRender = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17];
+            }
+
+            indicesToRender.forEach((idx, i) => {
+                const td = document.createElement('td');
+                
+                // 💡 3마 랭킹일 때 4위율(8번째 칸)과 4위(13번째 칸) 열도 제목처럼 숨김 처리
+                if (sheetName === '3마랭킹' && (i === 8 || i === 13)) {
+                    td.style.display = 'none';
+                } else {
+                    td.textContent = (idx !== -1 && rowData[idx] !== undefined && rowData[idx] !== null) ? rowData[idx] : '';
+                }
+                tr.appendChild(td);
+            });
+
+            tbody.appendChild(tr);
+        });
+		
+		// 👇👇 추가된 부분: 데이터 렌더링 직후 자동 정렬 실행 👇👇
+		if (tbodyId === 'body-ranking') {
+            currentSortColumn = -1; // 정렬 상태 완벽하게 초기화
+            sortRankingTable(1, true); // '총 승점' 기준으로 강제 내림차순(▼) 정렬
+        }
+    }
+	
+	let currentSortColumn = -1; // 현재 정렬 중인 열 번호 기억
+    let currentSortDesc = true; // 내림차순 여부 기억 (true = 내림차순 ▼)
+
+    // 랭킹 테이블 정렬 함수
+    function sortRankingTable(columnIndex, forceDesc = false) {
+        const tbody = document.getElementById('body-ranking');
+        const rows = Array.from(tbody.querySelectorAll('tr'));
+
+        // 💡 다른 열 클릭 시 무조건 내림차순, 같은 열 클릭 시에만 방향 반전
+        if (forceDesc) {
+            currentSortColumn = columnIndex;
+            currentSortDesc = true;
+        } else {
+            if (currentSortColumn === columnIndex) {
+                currentSortDesc = !currentSortDesc; // 같은 열이면 방향 반전
+            } else {
+                currentSortColumn = columnIndex;
+                currentSortDesc = true; // 다른 열을 누르면 무조건 내림차순으로 리셋
+            }
+        }
+
+        let isDesc = currentSortDesc;
+
+        rows.sort((a, b) => {
+            let valA = a.cells[columnIndex].textContent.replace(/[^0-9.\-]/g, '');
+            let valB = b.cells[columnIndex].textContent.replace(/[^0-9.\-]/g, '');
+
+            valA = valA === '' ? 0 : parseFloat(valA);
+            valB = valB === '' ? 0 : parseFloat(valB);
+
+            if (valA > valB) return isDesc ? -1 : 1;
+            if (valA < valB) return isDesc ? 1 : -1;
+            return 0;
+        });
+
+        // 정렬된 행 렌더링
+        rows.forEach(row => tbody.appendChild(row));
+
+        // 💡 정렬 화살표(▼, ▲) 자동 표시 및 너비 고정 로직
+        const theadRow = document.querySelector('#ranking table thead tr');
+        const ths = theadRow.querySelectorAll('th');
+        ths.forEach((th, index) => {
+            if (index === 0) return; // '이름' 열은 무시
+            
+            // 기존 텍스트에서 모든 화살표(↕, ▼, ▲)를 지운 순수 제목만 추출
+            let text = th.textContent.replace(/[▼▲↕]/g, '').trim(); 
+            
+            if (index === currentSortColumn) {
+                // 클릭된 열: 왼쪽에 15px 빈 공간, 가운데 글자, 오른쪽에 15px 화살표 배치
+                th.innerHTML = `<div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                    <span style="width: 15px;"></span>
+                    <span style="flex-grow: 1; text-align: center;">${text}</span>
+                    <span style="width: 15px; text-align: right;">${isDesc ? '▼' : '▲'}</span>
+                </div>`;
+            } else {
+                // 나머지 열: 양쪽에 15px 빈 공간을 두어 글자 위치를 완벽한 중앙으로 고정
+                th.innerHTML = `<div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                    <span style="width: 15px;"></span>
+                    <span style="flex-grow: 1; text-align: center;">${text}</span>
+                    <span style="width: 15px;"></span>
+                </div>`;
+            }
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        loadRankingData(); 
+        fetchSheetData('3마');
+        fetchSheetData('4마');
+		fetchSheetData('환경설정');
+    });
+
+	let dateSortDesc = { 'body-3ma': true, 'body-4ma': true }; // 날짜 탭 정렬 상태 기억
+
+    // 날짜 제목 클릭 시 정순/역순으로 테이블 행 순서를 뒤집어주는 함수
+    function toggleSort(tbodyId, thElement) {
+        const tbody = document.getElementById(tbodyId);
+        const rows = Array.from(tbody.querySelectorAll('tr'));
+        
+        rows.reverse();
+        rows.forEach(row => tbody.appendChild(row));
+
+        // 상태 반전 및 날짜 칸 화살표 완벽한 중앙 정렬
+        dateSortDesc[tbodyId] = !dateSortDesc[tbodyId];
+        let text = thElement.textContent.replace(/[▼▲↕]/g, '').trim();
+        thElement.innerHTML = `<div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+            <span style="width: 15px;"></span>
+            <span style="flex-grow: 1; text-align: center;">${text}</span>
+            <span style="width: 15px; text-align: right;">${dateSortDesc[tbodyId] ? '▼' : '▲'}</span>
+        </div>`;
+    }
+	
+	// 💡 팝업(모달) 열기 함수
+    function openInfoModal() {
+        document.getElementById('infoModal').classList.add('show');
+    }
+
+    // 💡 팝업(모달) 닫기 함수
+    function closeInfoModal(event) {
+        // X 버튼을 누르거나, 팝업 바깥의 어두운 배경을 눌렀을 때만 닫히도록 처리
+        if (!event || event.target.id === 'infoModal') {
+            document.getElementById('infoModal').classList.remove('show');
+        }
+    }
+</script>
+
+</body>
+</html>
